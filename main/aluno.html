@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Área do Aluno</title>
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('sancarlo_theme');
+      var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch (e) {}
+  })();
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/aluno.css">
+<link rel="stylesheet" href="../css/accessibility.css">
+</head>
+<body>
+
+<div class="grain-overlay"></div>
+
+<div id="toast" class="toast">
+  <i class="fas fa-check-circle" style="color: var(--sage);"></i>
+  <span id="toast-msg">Ação realizada</span>
+</div>
+
+<!-- Modal de Chat Privado (Escondido por padrão) -->
+<div class="modal-overlay hidden" id="chatModal">
+  <div class="modal-content" style="max-width: 500px; padding: 0; overflow: hidden;">
+    <div class="p-4 border-b border-[var(--border)] flex justify-between items-center bg-[var(--card)]">
+      <div>
+        <h3 class="font-display text-xl font-bold">Conversa com o Professor</h3>
+        <p class="text-xs text-[var(--fg-muted)]" id="chat-subtitle"></p>
+      </div>
+      <button onclick="closeChat()" class="text-[var(--fg-muted)] hover:text-[var(--fg)] text-xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-[var(--bg)]" aria-label="Fechar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div id="chat-body" class="p-4 h-96 overflow-y-auto flex flex-col gap-3 bg-[var(--bg)]"></div>
+    <form onsubmit="sendChatMessage(event)" class="p-4 border-t border-[var(--border)] flex gap-2 bg-[var(--card)]">
+      <input type="text" id="chat-input" class="input-field" placeholder="Digite sua mensagem..." required/>
+      <button type="submit" class="btn-primary py-2 px-4"><i class="fas fa-paper-plane"></i></button>
+    </form>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header class="fixed top-0 left-0 right-0 z-50 nav-blur bg-[var(--bg)]/70 border-b border-[var(--border)]/50">
+  <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+    <a href="index.html" class="flex items-center gap-3 group">
+      <div class="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center">
+        <img src="../img/logo-musical.png" alt="Escola SanCarlo" class="w-full h-full object-cover"/>
+      </div>
+      <span class="font-display text-xl font-bold tracking-tight">Escola SanCarlo - ESCOLA DE CANTO, CORPO E CONSCIÊNCIA</span>
+    </a>
+    
+    <div class="flex items-center gap-6">
+      <a href="index.html" class="text-sm text-[var(--fg-muted)] hover:text-[var(--accent-light)] transition-colors hidden sm:inline-flex items-center gap-2">
+        <i class="fas fa-arrow-left"></i> <span class="hidden md:inline">Site</span>
+      </a>
+      <button onclick="openMyProfile()" class="text-sm text-[var(--fg-muted)] hover:text-[var(--accent-light)] transition-colors flex items-center gap-2" id="myProfileNavBtn">
+        <i class="fas fa-id-card"></i>
+        <span class="hidden md:inline">Meu Perfil</span>
+      </button>
+      <button onclick="openMyDiary()" class="text-sm text-[var(--fg-muted)] hover:text-[var(--accent-light)] transition-colors flex items-center gap-2">
+        <i class="fas fa-book-open"></i>
+        <span class="hidden md:inline">Diário</span>
+      </button>
+      <button onclick="openStudentChat()" class="text-sm text-[var(--fg-muted)] hover:text-[var(--accent-light)] transition-colors flex items-center gap-2">
+        <i class="fas fa-comment-dots"></i> 
+        <span class="hidden md:inline">Mensagens</span>
+      </button>
+      <button class="theme-toggle-btn flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border)] text-[var(--fg-muted)] hover:text-[var(--accent-light)] transition-colors" onclick="toggleTheme()" aria-label="Ativar modo escuro" title="Ativar modo escuro">
+        <i class="fas fa-moon"></i>
+      </button>
+      <div class="hidden md:flex items-center gap-3">
+        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--sage)] to-[#3D8A70] flex items-center justify-center text-xs font-bold text-[var(--cream)]" id="user-avatar">?</div>
+        <span class="text-sm font-medium" id="user-name">Aluno</span>
+      </div>
+      <button onclick="logoutStudent()" class="text-sm text-[var(--danger)] hover:opacity-80 transition-opacity">
+        <i class="fas fa-sign-out-alt"></i>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="pt-24 pb-24 px-6 min-h-screen max-w-6xl mx-auto">
+  
+  <!-- TELA DE LOGIN / CADASTRO DO ALUNO -->
+  <div id="loginView" class="flex items-center justify-center min-h-[70vh] py-10">
+    <div class="auth-container w-full max-w-md">
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-[var(--sage-glow)] flex items-center justify-center mx-auto mb-4">
+          <i class="fas fa-user-graduate text-xl text-[var(--sage)]"></i>
+        </div>
+        <h2 class="font-display text-3xl font-bold mb-2">Área do Aluno</h2>
+        <p class="text-sm text-[var(--fg-muted)]">Entre com sua conta ou cadastre-se para começar.</p>
+      </div>
+
+      <div class="flex gap-1 mb-6 bg-[var(--bg)] p-1 rounded-2xl border border-[var(--border)]">
+        <button type="button" id="tab-login-btn" onclick="switchAuthTab('login')" class="auth-tab-btn flex-1 active">Entrar</button>
+        <button type="button" id="tab-register-btn" onclick="switchAuthTab('register')" class="auth-tab-btn flex-1">Cadastrar</button>
+      </div>
+
+      <!-- FORM: LOGIN -->
+      <form id="loginForm" class="space-y-4" onsubmit="studentLogin(event)">
+        <div>
+          <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">E-mail ou Número de Matrícula</label>
+          <input type="text" id="login-identifier" class="input-field" required placeholder="seuemail@exemplo.com ou 000000"/>
+        </div>
+        <div>
+          <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Senha</label>
+          <input type="password" id="login-password" class="input-field" required placeholder="******"/>
+        </div>
+        <div class="flex justify-end -mt-2">
+          <button type="button" onclick="openForgotPassword()" class="text-xs text-[var(--accent-light)] hover:underline">Esqueci minha senha</button>
+        </div>
+        <p id="loginError" class="text-sm text-[var(--danger)] hidden"></p>
+        <button type="submit" class="btn-sage w-full text-center">Entrar</button>
+      </form>
+
+      <!-- FORM: CADASTRO -->
+      <form id="registerForm" class="space-y-4 hidden" onsubmit="studentRegister(event)">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Nome</label>
+            <input type="text" id="reg-firstname" class="input-field" required placeholder="Nome"/>
+          </div>
+          <div>
+            <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Sobrenome</label>
+            <input type="text" id="reg-lastname" class="input-field" required placeholder="Sobrenome"/>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">CPF</label>
+            <input type="text" id="reg-cpf" class="input-field" required placeholder="000.000.000-00" maxlength="14" oninput="maskCPF(this)"/>
+          </div>
+          <div>
+            <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Telefone</label>
+            <input type="tel" id="reg-phone" class="input-field" required placeholder="(00) 00000-0000" maxlength="15" oninput="maskPhone(this)"/>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">CEP</label>
+            <input type="text" id="reg-cep" class="input-field" required placeholder="00000-000" maxlength="9" oninput="maskCEP(this)"/>
+          </div>
+          <div>
+            <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Endereço</label>
+            <input type="text" id="reg-address" class="input-field" required placeholder="Rua, número, bairro"/>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">E-mail</label>
+          <input type="email" id="reg-email" class="input-field" required placeholder="seuemail@exemplo.com"/>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Senha</label>
+            <input type="password" id="reg-password" class="input-field" required placeholder="Mínimo 6 caracteres"/>
+          </div>
+          <div>
+            <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Confirmar Senha</label>
+            <input type="password" id="reg-password2" class="input-field" required placeholder="Repita a senha"/>
+          </div>
+        </div>
+        <p id="registerError" class="text-sm text-[var(--danger)] hidden"></p>
+        <button type="submit" class="btn-sage w-full text-center">Criar Minha Conta</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NÚMERO DE MATRÍCULA GERADO -->
+  <div class="modal-overlay" id="matriculaModal">
+    <div class="modal-content text-center" style="max-width: 420px;">
+      <div class="w-14 h-14 rounded-2xl bg-[var(--sage-glow)] flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-id-card text-xl text-[var(--sage)]"></i>
+      </div>
+      <h3 class="font-display text-2xl font-bold mb-2">Cadastro realizado!</h3>
+      <p class="text-sm text-[var(--fg-muted)] mb-5">Guarde seu número de matrícula. Você pode usá-lo para entrar na plataforma sempre que quiser.</p>
+      <div class="bg-[var(--bg)] border border-[var(--border)] rounded-2xl py-5 mb-6">
+        <p class="text-xs text-[var(--fg-muted)] uppercase tracking-wider mb-1">Sua matrícula</p>
+        <p class="font-display text-3xl font-bold text-[var(--sage)]" id="matricula-number-display">000000</p>
+      </div>
+      <button onclick="closeMatriculaModal()" class="btn-sage w-full">Continuar</button>
+    </div>
+  </div>
+
+  <!-- PAINEL DO ALUNO (Só aparece se logado) -->
+  <div id="dashboardView" class="hidden">
+    <div class="mb-12">
+      <p class="text-xs text-[var(--sage)] uppercase tracking-[0.2em] font-semibold mb-3">Bem-vindo(a)</p>
+      <h1 class="font-display text-4xl md:text-5xl font-bold">Minha Trilha de Aprendizagem</h1>
+      <p class="text-sm text-[var(--fg-muted)] mt-2">Matrícula: <span id="dash-matricula" class="font-semibold text-[var(--fg-soft)]">—</span></p>
+    </div>
+
+    <div id="student-courses-list" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+    <div id="student-course-detail" class="hidden">
+      <button onclick="backToStudentCourses()" class="text-sm text-[var(--fg-muted)] hover:text-[var(--accent-light)] mb-6 flex items-center gap-2">
+        <i class="fas fa-arrow-left"></i>Voltar para a lista
+      </button>
+      <div id="course-detail-content" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-8"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- MODAL: RECUPERAR SENHA -->
+<div class="modal-overlay" id="forgotPasswordModal">
+  <div class="modal-content" style="max-width: 440px;">
+    <div class="flex justify-between items-start mb-6">
+      <div>
+        <h3 class="font-display text-2xl font-bold">Recuperar Senha</h3>
+        <p class="text-sm text-[var(--fg-muted)] mt-1" id="forgot-subtitle">Informe seu e-mail ou matrícula para receber um link de redefinição de senha</p>
+      </div>
+      <button onclick="closeForgotPassword()" class="text-[var(--fg-muted)] hover:text-[var(--fg)] text-xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-[var(--card)]" aria-label="Fechar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Etapa única: informar e-mail/matrícula, o Firebase envia o link por e-mail -->
+    <div id="forgot-step1" class="space-y-4">
+      <div>
+        <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">E-mail ou Número de Matrícula</label>
+        <input type="text" id="forgot-identifier" class="input-field" placeholder="seuemail@exemplo.com ou 000000"/>
+      </div>
+      <p id="forgotError" class="text-sm text-[var(--danger)] hidden"></p>
+      <p id="forgotSuccess" class="text-sm text-[var(--sage)] hidden"></p>
+      <button type="button" onclick="verifyForgotIdentity()" class="btn-sage w-full text-center">Enviar Link de Redefinição</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: MEU PERFIL -->
+<div class="modal-overlay" id="myProfileModal">
+  <div class="modal-content" style="max-width: 560px;">
+    <div class="flex justify-between items-start mb-6">
+      <div>
+        <h3 class="font-display text-2xl font-bold">Meu Perfil</h3>
+        <p class="text-sm text-[var(--fg-muted)] mt-1">Seus dados cadastrados e sua trajetória na escola</p>
+      </div>
+      <button onclick="closeMyProfile()" class="text-[var(--fg-muted)] hover:text-[var(--fg)] text-xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-[var(--card)]" aria-label="Fechar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mb-4 text-sm">
+      <p><span class="text-[var(--fg-muted)] block text-xs uppercase tracking-wider mb-1">Nome</span><span id="myp-name">—</span></p>
+      <p><span class="text-[var(--fg-muted)] block text-xs uppercase tracking-wider mb-1">Matrícula</span><span id="myp-matricula">—</span></p>
+      <p><span class="text-[var(--fg-muted)] block text-xs uppercase tracking-wider mb-1">E-mail</span><span id="myp-email">—</span></p>
+      <p><span class="text-[var(--fg-muted)] block text-xs uppercase tracking-wider mb-1">Telefone</span><span id="myp-phone">—</span></p>
+      <p><span class="text-[var(--fg-muted)] block text-xs uppercase tracking-wider mb-1">CPF</span><span id="myp-cpf">—</span></p>
+      <p><span class="text-[var(--fg-muted)] block text-xs uppercase tracking-wider mb-1">CEP</span><span id="myp-cep">—</span></p>
+      <p class="col-span-2"><span class="text-[var(--fg-muted)] block text-xs uppercase tracking-wider mb-1">Endereço</span><span id="myp-address">—</span></p>
+    </div>
+    <p class="text-xs text-[var(--fg-muted)] mb-6"><i class="fas fa-info-circle mr-1"></i>Para corrigir algum destes dados, entre em contato com o professor pelo chat.</p>
+
+    <div class="mb-6">
+      <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Minha Bio</label>
+      <textarea class="input-field" id="myp-bio" rows="4" placeholder="Conte um pouco sobre você, sua trajetória e seus objetivos..."></textarea>
+      <button onclick="saveMyBio()" class="btn-sage mt-3 py-2 px-4 text-sm">Salvar Bio</button>
+    </div>
+
+    <div>
+      <h4 class="font-display text-xl font-bold mb-3">Cursos Realizados</h4>
+      <div id="myp-courses" class="space-y-2"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: MEU DIÁRIO (anotações do professor, somente as marcadas como visíveis) -->
+<div class="modal-overlay" id="myDiaryModal">
+  <div class="modal-content" style="max-width: 540px;">
+    <div class="flex justify-between items-start mb-6">
+      <div>
+        <h3 class="font-display text-2xl font-bold"><i class="fas fa-book-open mr-2"></i>Meu Diário</h3>
+        <p class="text-sm text-[var(--fg-muted)] mt-1">Anotações que o professor compartilhou com você</p>
+      </div>
+      <button onclick="closeMyDiary()" class="text-[var(--fg-muted)] hover:text-[var(--fg)] text-xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-[var(--card)]" aria-label="Fechar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div id="myp-diary" class="space-y-3 max-h-[60vh] overflow-y-auto"></div>
+  </div>
+</div>
+
+<script type="module" src="../js/aluno.js"></script>
+<script src="../js/theme.js"></script>
+<script src="../js/accessibility.js"></script>
+</body>
+</html>

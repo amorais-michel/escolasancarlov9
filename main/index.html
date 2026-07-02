@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ESCOLA SANCARLO</title>
+<script>
+  // Aplica o tema salvo antes do primeiro paint, evitando o "flash" de tela clara.
+  (function () {
+    try {
+      var saved = localStorage.getItem('sancarlo_theme');
+      var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch (e) {}
+  })();
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/styles.css">
+<link rel="stylesheet" href="../css/accessibility.css">
+</head>
+<body>
+
+<div class="grain-overlay"></div>
+
+<div id="toast" class="toast">
+  <i class="fas fa-heart" style="color: var(--accent);"></i>
+  <span id="toast-msg">Mensagem enviada</span>
+</div>
+
+<!-- Modais (Inscrição e Detalhes) -->
+<div class="modal-overlay" id="enrollModal">
+  <div class="modal-content">
+    <div class="flex justify-between items-start mb-6">
+      <div>
+        <h3 class="font-display text-2xl font-bold" id="modal-title">Inscrição</h3>
+        <p class="text-sm text-[var(--fg-muted)] mt-1" id="modal-subtitle">Preencha para garantir sua vaga</p>
+      </div>
+      <button onclick="closeModal()" class="text-[var(--fg-muted)] hover:text-[var(--fg)] transition-colors text-xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-[var(--card)]" aria-label="Fechar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <form id="enrollForm" class="space-y-4" onsubmit="submitEnroll(event)">
+      <input type="hidden" id="modal-course-id" value="">
+      <div>
+        <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Nome completo</label>
+        <input type="text" class="input-field" id="enroll-name" required placeholder="Seu nome"/>
+      </div>
+      <div>
+        <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">E-mail</label>
+        <input type="email" class="input-field" id="enroll-email" required placeholder="seuemail@exemplo.com"/>
+      </div>
+      <div>
+        <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Telefone / WhatsApp</label>
+        <input type="tel" class="input-field" id="enroll-phone" placeholder="(00) 00000-0000"/>
+      </div>
+      <div>
+        <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Mensagem <span class="normal-case">(opcional)</span></label>
+        <textarea class="input-field" id="enroll-message" rows="3" placeholder="Conte um pouco sobre o que te trouxe aqui..."></textarea>
+      </div>
+      <button type="submit" class="btn-primary w-full text-center" id="modal-submit-btn">Quero Participar</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="detailModal">
+  <div class="modal-content">
+    <div class="flex justify-between items-start mb-4">
+      <span class="tag" id="detail-tag">Categoria</span>
+      <button onclick="closeDetailModal()" class="text-[var(--fg-muted)] hover:text-[var(--fg)] transition-colors text-xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-[var(--card)]" aria-label="Fechar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <img id="detail-cover" class="detail-cover-img hidden" src="" alt=""/>
+    <h3 class="font-display text-3xl font-bold mb-3" id="detail-title">Curso</h3>
+    <p class="text-[var(--fg-soft)] leading-relaxed mb-6" id="detail-desc">Descrição</p>
+    <div id="detail-highlights" class="space-y-3 mb-6"></div>
+    <div class="flex items-end justify-between mb-6 bg-[var(--bg)] rounded-2xl p-5">
+      <div>
+        <p class="text-xs text-[var(--fg-muted)] uppercase tracking-wider mb-1">Investimento</p>
+        <p class="price-tag text-3xl" id="detail-price">R$ 100,00</p>
+        <p class="text-xs text-[var(--fg-muted)] mt-1" id="detail-price-info"></p>
+      </div>
+      <div class="text-right">
+        <p class="text-xs text-[var(--fg-muted)] uppercase tracking-wider mb-1">Duração</p>
+        <p class="font-display text-xl font-bold" id="detail-duration">1 hora</p>
+      </div>
+    </div>
+    <button class="btn-primary w-full text-center" id="detail-cta" onclick="openEnrollFromDetail()">Quero Me Inscrever</button>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header class="fixed top-0 left-0 right-0 z-50 nav-blur bg-[var(--bg)]/70 border-b border-[var(--border)]/50">
+  <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+    <a href="#hero" class="flex items-center gap-3 group">
+      <div class="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center transition-transform group-hover:scale-110">
+        <img src="../img/logo-musical.png" alt="Escola SanCarlo" class="w-full h-full object-cover"/>
+      </div>
+      <span class="font-display text-xl font-bold tracking-tight">Escola SanCarlo - ESCOLA DE CANTO, CORPO E CONSCIÊNCIA </span>
+    </a>
+    <nav class="hidden md:flex items-center gap-8 text-sm font-medium" aria-label="Navegação principal">
+      <a href="aluno.html" class="nav-link text-[var(--fg-muted)] hover:text-[var(--fg-soft)]">Área do Aluno</a>
+      <a href="#hero" class="nav-link active text-[var(--fg-soft)]">Inicio</a>
+      <a href="#cursos" class="nav-link text-[var(--fg-muted)] hover:text-[var(--fg-soft)]">Cursos</a>
+      <a href="#sobre" class="nav-link text-[var(--fg-muted)] hover:text-[var(--fg-soft)]">Sobre</a>
+      <a href="professor.html" class="nav-link text-[var(--fg-muted)] hover:text-[var(--fg-soft)]">Área do Professor</a>
+      <a href="#contato" class="nav-link text-[var(--fg-muted)] hover:text-[var(--fg-soft)]">Contato</a>
+    </nav>
+    <button class="theme-toggle-btn flex items-center justify-center w-10 h-10 rounded-full border border-[var(--border)] text-[var(--fg-muted)] hover:text-[var(--accent-light)] transition-colors" onclick="toggleTheme()" aria-label="Ativar modo escuro" title="Ativar modo escuro">
+      <i class="fas fa-moon"></i>
+    </button>
+    <button class="md:hidden text-[var(--fg-muted)] text-xl" id="mobileToggle" aria-label="Menu">
+      <i class="fas fa-bars"></i>
+    </button>
+  </div>
+  <div id="mobileNav" class="md:hidden hidden bg-[var(--bg-warm)] border-t border-[var(--border)] px-6 py-4 space-y-3">
+    <a href="#hero" class="block text-sm font-medium text-[var(--fg-soft)] py-2">Inicio</a>
+    <a href="#cursos" class="block text-sm font-medium text-[var(--fg-muted)] py-2">Cursos</a>
+    <a href="#sobre" class="block text-sm font-medium text-[var(--fg-muted)] py-2">Sobre</a>
+    <a href="aluno.html" class="block text-sm font-medium text-[var(--fg-muted)] py-2">Área do Aluno</a>
+    <a href="professor.html" class="block text-sm font-medium text-[var(--fg-muted)] py-2">Área do Professor</a>
+    <a href="#contato" class="block text-sm font-medium text-[var(--fg-muted)] py-2">Contato</a>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section id="hero" class="relative min-h-screen flex items-center overflow-hidden pt-16">
+    <div class="glow-orb" style="width:500px;height:500px;background:var(--accent);top:-150px;right:-100px;opacity:0.15;"></div>
+    <div class="glow-orb" style="width:350px;height:350px;background:var(--sage);bottom:-100px;left:-80px;opacity:0.12;animation-delay:-6s;"></div>
+    <div class="glow-orb" style="width:280px;height:280px;background:var(--purple);top:20%;left:40%;opacity:0.1;animation-delay:-10s;"></div>
+    <div class="relative z-10 max-w-6xl mx-auto px-6 py-20 w-full">
+      <div class="grid lg:grid-cols-2 gap-16 items-center">
+        <div class="reveal">
+          <div class="inline-flex items-center gap-2 bg-[var(--card)] border border-[var(--border)] rounded-full px-5 py-2 mb-8">
+            <span class="w-2 h-2 rounded-full bg-[var(--sage)] breathe"></span>
+            <span class="text-xs font-medium text-[var(--fg-muted)]">Vagas abertas para 2026</span>
+          </div>
+          <h1 class="font-display text-5xl md:text-6xl lg:text-7xl font-bold leading-[1.05] mb-6">
+            Voz com<br>
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent)] via-[var(--purple)] to-[var(--gold)]">Coragem</span>
+          </h1>
+          <p class="text-lg text-[var(--fg-soft)] max-w-lg mb-4 leading-relaxed">
+            Um espaço pra cuidar da tua voz, do teu corpo e da tua presença. Canto, teatro e formação docente com escuta sensível e verdade.
+          </p>
+          <div class="quote-block mb-8 max-w-md">A coragem tu já tem — só por ter chegado até aqui.</div>
+          <div class="flex flex-wrap gap-4">
+            <button class="btn-primary" onclick="scrollToSection('cursos')"><i class="fas fa-seedling mr-2"></i>Conhecer os Cursos</button>
+            <button class="btn-secondary" onclick="openEnrollModal('experimental')"><i class="fas fa-heart mr-2"></i>Aula Experimental Gratuita</button>
+          </div>
+        </div>
+        <div class="reveal relative" style="transition-delay:0.3s">
+           <div id="hero-slideshow" class="border border-[var(--border)] shadow-lg">
+             <img src="../img/banner-sancarlo.png" alt="Prof. Rodrigo SanCarlo — Aulas de Canto, Música e Teatro"/>
+           </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+ <section id="cursos" class="py-24 px-6 relative">
+  <div class="max-w-6xl mx-auto">
+    <div class="reveal text-center mb-16">
+      <p class="text-xs text-[var(--accent)] uppercase tracking-[0.2em] font-semibold mb-3">Cursos Disponíveis</p>
+      <h2 class="font-display text-4xl md:text-5xl font-bold mb-4">Trilhas de Aprendizagem</h2>
+      <p class="text-[var(--fg-muted)] max-w-xl mx-auto">Acesse os cursos criados pelo professor SanCarlo. Cada trilha é uma jornada de corpo, voz e consciência.</p>
+    </div>
+    
+    <!-- Container onde os cursos do professor vão aparecer -->
+    <div id="dynamic-courses-container" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+      <!-- Os cards serão gerados aqui pelo JavaScript -->
+    </div>
+
+    <!-- Aulas avulsas, pacotes e promoções anunciados pelo professor -->
+    <div id="dynamic-products-container" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Os anúncios (com preço) serão gerados aqui pelo JavaScript -->
+    </div>
+  </div>
+</section>
+
+  <!-- SOBRE / MANIFESTO -->
+  <section id="sobre" class="py-24 px-6 relative">
+    <div class="glow-orb" style="width:400px;height:400px;background:var(--accent);bottom:-100px;left:-100px;opacity:0.1;animation-delay:-8s;"></div>
+    <div class="glow-orb" style="width:300px;height:300px;background:var(--gold);top:20%;right:-50px;opacity:0.08;animation-delay:-4s;"></div>
+
+    <div class="max-w-5xl mx-auto">
+      <!-- Cabeçalho do Manifesto -->
+      <div class="reveal text-center mb-16">
+        <p class="text-xs text-[var(--accent)] uppercase tracking-[0.2em] font-semibold mb-3">Manifesto</p>
+        <h2 class="font-display text-4xl md:text-5xl font-bold mb-8">Quem Somos?</h2>
+        
+        <p class="text-[var(--fg-soft)] leading-relaxed text-lg md:text-xl font-light mb-6">
+          SanCarlo Escola de Canto, Corpo e Consciência é uma escola de formação artística fundamentada no materialismo histórico-dialético.
+        </p>
+        <p class="text-[var(--fg-muted)] leading-relaxed max-w-3xl mx-auto mb-6">
+          Combatemos ativamente a ideia de dom, o tecnicismo vazio, a precarização do trabalho e a neutralidade política da arte. Temos o compromisso de formar pessoas saudáveis, conscientes, intérpretes profundos e participantes da transformação coletiva do mundo.
+        </p>
+        <p class="text-[var(--fg-muted)] leading-relaxed max-w-3xl mx-auto mb-8">
+          A arte é uma forma muito específica de consciência humana, produto da história, da cultura e da sociedade, e precisa ser entendida como tal.
+        </p>
+        
+        <div class="quote-block max-w-2xl mx-auto text-lg">
+          Quem da sua família te encanta com a maneira como usa a voz?
+        </div>
+      </div>
+
+      <div class="ornament max-w-xs mx-auto my-16"><i class="fas fa-leaf text-xs"></i></div>
+
+      <!-- Grid de Pilares -->
+      <div class="grid md:grid-cols-2 gap-8 mt-12">
+        
+        <!-- Identidade -->
+        <div class="reveal bg-[var(--card)] border border-[var(--border)] rounded-3xl p-8">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-[var(--accent-glow)] flex items-center justify-center text-[var(--accent)]">
+              <i class="fas fa-fingerprint"></i>
+            </div>
+            <h3 class="font-display text-2xl font-bold">Identidade</h3>
+          </div>
+          <p class="text-[var(--fg-soft)]">Nós somos pessoas profundamente apaixonadas por canto, música e teatro.</p>
+        </div>
+
+        <!-- Formação -->
+        <div class="reveal bg-[var(--card)] border border-[var(--border)] rounded-3xl p-8" style="transition-delay:0.1s">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-[var(--sage-glow)] flex items-center justify-center text-[var(--sage)]">
+              <i class="fas fa-graduation-cap"></i>
+            </div>
+            <h3 class="font-display text-2xl font-bold">Formação</h3>
+          </div>
+          <div class="space-y-3 text-[var(--fg-soft)]">
+            <p>Formar um cantor é formar alguém que compreende a dialética entre corpo, mente e voz. E entre canto, música e teatro.</p>
+            <p>Formar um artista é formar alguém capaz de observar, experimentar, criar, interpretar e produzir sentidos no mundo.</p>
+            <p>Formar um ser humano é ampliar sua capacidade de sentir, pensar, agir e reconhecer-se como indivíduo dentro de um todo social.</p>
+          </div>
+        </div>
+
+        <!-- Nosso Lema -->
+        <div class="reveal bg-[var(--bg-warm)] border border-[var(--accent)]/30 rounded-3xl p-8 md:col-span-2 relative overflow-hidden">
+          <div class="absolute top-0 left-0 w-2 h-full" style="background:linear-gradient(180deg, var(--accent), var(--purple));"></div>
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-[var(--accent-glow)] flex items-center justify-center text-[var(--accent)]">
+              <i class="fas fa-flag"></i>
+            </div>
+            <h3 class="font-display text-2xl font-bold">Nosso Lema</h3>
+          </div>
+          <p class="text-[var(--fg-soft)] text-lg md:text-xl font-display leading-relaxed">
+            "A humanidade só poderá realizar plenamente sua história quando reconhecer a arte como necessidade vital da vida coletiva e da superação das formas sociais que nos desumanizam."
+          </p>
+        </div>
+
+        <!-- Perfil dos Alunos -->
+        <div class="reveal bg-[var(--card)] border border-[var(--border)] rounded-3xl p-8" style="transition-delay:0.1s">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(217,164,65,0.15);color:var(--gold);">
+              <i class="fas fa-users"></i>
+            </div>
+            <h3 class="font-display text-2xl font-bold">Perfil dos Alunos</h3>
+          </div>
+          <div class="space-y-3 text-[var(--fg-soft)]">
+            <p>Alunos disciplinados, pesquisadores, críticos, afetuosos e gentis.</p>
+            <p>Nós fazemos o que podemos no momento em que estamos fazendo.</p>
+            <p>O que fazemos nunca é uma imposição, mas uma mediação entre as necessidades dos alunos e dos professores.</p>
+          </div>
+        </div>
+
+        <!-- Metodologia e Momentos das Aulas -->
+        <div class="reveal bg-[var(--card)] border border-[var(--border)] rounded-3xl p-8" style="transition-delay:0.2s">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-[var(--sage-glow)] flex items-center justify-center text-[var(--sage)]">
+              <i class="fas fa-cogs"></i>
+            </div>
+            <h3 class="font-display text-2xl font-bold">Metodologia</h3>
+          </div>
+          <ul class="space-y-3 text-[var(--fg-soft)] mb-8">
+            <li class="flex gap-2"><i class="fas fa-check text-[var(--accent)] mt-1 text-xs"></i> Técnica enquanto base da expressão</li>
+            <li class="flex gap-2"><i class="fas fa-check text-[var(--accent)] mt-1 text-xs"></i> Observação e experimentação enquanto base da criação</li>
+            <li class="flex gap-2"><i class="fas fa-check text-[var(--accent)] mt-1 text-xs"></i> Análise crítica enquanto base da subjetividade</li>
+          </ul>
+
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-[var(--accent-glow)] flex items-center justify-center text-[var(--accent)]">
+              <i class="fas fa-clock"></i>
+            </div>
+            <h3 class="font-display text-2xl font-bold">Momentos das Aulas</h3>
+          </div>
+          <p class="text-[var(--fg-soft)] text-sm mb-4">As aulas consistem em três momentos importantes:</p>
+          <div class="flex gap-2 flex-wrap">
+            <span class="tag" style="background:var(--accent-glow);color:var(--accent-light);">Técnica</span>
+            <span class="tag" style="background:var(--sage-glow);color:var(--sage);">Interpretação</span>
+            <span class="tag" style="background:rgba(217,164,65,0.15);color:var(--gold);">Mediação</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTATO -->
+  <section id="contato" class="py-24 px-6 relative">
+    <div class="glow-orb" style="width:400px;height:400px;background:var(--accent);top:-50px;right:-50px;opacity:0.08;animation-delay:-4s;"></div>
+    <div class="max-w-4xl mx-auto text-center">
+       <h2 class="font-display text-4xl font-bold mb-4">Contato</h2>
+       <p class="text-[var(--fg-muted)]">escolasancarlo@gmail.com  - (51) 99797-6911</p>
+       <div class="flex justify-center mt-5">
+         <a href="https://instagram.com/escolasancarlo" target="_blank" rel="noopener noreferrer" aria-label="Instagram da Escola SanCarlo" class="w-11 h-11 rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--terracotta)] flex items-center justify-center text-[var(--cream)] text-lg transition-transform hover:scale-110">
+           <i class="fab fa-instagram"></i>
+         </a>
+       </div>
+    </div>
+    <section id="contato" class="py-24 px-6 relative">
+  <div class="max-w-4xl mx-auto text-center">
+     <h2 class="font-display text-4xl font-bold mb-4">Acompanhamento</h2>
+     
+     
+     <!-- NOVO BOTÃO AQUI -->
+     <button onclick="openExperimentalCheck()" class="btn-secondary">
+        <i class="fas fa-search mr-2"></i>Acompanhar Pedido de Aula Experimental
+     </button>
+  </div>
+</section>
+  </section>
+
+</main>
+
+<footer class="border-t border-[var(--border)] py-10 px-6">
+  <div class="max-w-6xl mx-auto text-center text-[var(--fg-muted)] text-sm">
+    Voz, corpo e docência com escuta sensível e verdade.
+  </div>
+</footer>
+<!-- Modal de Acompanhamento de Aula Experimental -->
+<div class="modal-overlay" id="checkExpModal">
+  <div class="modal-content" style="max-width: 500px;">
+    <div class="flex justify-between items-start mb-6">
+      <div>
+        <h3 class="font-display text-2xl font-bold">Acompanhar Pedido</h3>
+        <p class="text-sm text-[var(--fg-muted)] mt-1">Digite o e-mail usado no cadastro</p>
+      </div>
+      <button onclick="closeCheckExp()" class="text-[var(--fg-muted)] hover:text-[var(--fg)] text-xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-[var(--card)]">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    
+    <div id="checkExpForm">
+      <input type="email" id="check-exp-email" class="input-field" placeholder="seuemail@exemplo.com"/>
+      <button onclick="checkExperimentalRequest()" class="btn-primary w-full mt-4">Verificar Status</button>
+    </div>
+
+    <div id="checkExpResult" class="hidden">
+      <div id="exp-status-box" class="bg-[var(--bg)] p-4 rounded-xl mb-4"></div>
+      <div id="exp-chat-body" class="h-48 overflow-y-auto flex flex-col gap-2 bg-[var(--bg)] p-4 rounded-xl mb-4"></div>
+      <form onsubmit="sendExpChat(event)" class="flex gap-2">
+        <input type="text" id="exp-chat-input" class="input-field" placeholder="Responder professor..." required/>
+        <button type="submit" class="btn-primary py-2 px-4"><i class="fas fa-paper-plane"></i></button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="../js/script.js"></script>
+<script src="../js/theme.js"></script>
+<script src="../js/accessibility.js"></script>
+</body>
+</html>

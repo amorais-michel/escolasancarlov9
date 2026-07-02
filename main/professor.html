@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Área do Professor</title>
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('sancarlo_theme');
+      var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch (e) {}
+  })();
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/prof.css">
+<link rel="stylesheet" href="../css/accessibility.css">
+</head>
+<body>
+
+<div class="grain-overlay"></div>
+
+<!-- Toast -->
+<div id="toast" class="toast">
+  <i class="fas fa-check-circle" style="color: var(--sage);"></i>
+  <span id="toast-msg">Ação realizada</span>
+</div>
+
+<!-- Modal de Chat Privado -->
+<div class="modal-overlay" id="chatModal">
+  <div class="modal-content" style="max-width: 500px; padding: 0; overflow: hidden;">
+    <div class="p-4 border-b border-[var(--border)] flex justify-between items-center bg-[var(--card)]">
+      <div>
+        <h3 class="font-display text-xl font-bold" id="chat-title">Conversa</h3>
+        <p class="text-xs text-[var(--fg-muted)]" id="chat-subtitle"></p>
+      </div>
+      <button onclick="closeChat()" class="text-[var(--fg-muted)] hover:text-[var(--fg)] text-xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-[var(--bg)]" aria-label="Fechar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div id="chat-body" class="p-4 h-96 overflow-y-auto flex flex-col gap-3 bg-[var(--bg)]"></div>
+    <form onsubmit="sendChatMessage(event)" class="p-4 border-t border-[var(--border)] flex gap-2 bg-[var(--card)]">
+      <input type="text" id="chat-input" class="input-field" placeholder="Digite sua mensagem..." required/>
+      <button type="submit" class="btn-primary py-2 px-4"><i class="fas fa-paper-plane"></i></button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal de Perfil do Aluno -->
+<div class="modal-overlay" id="studentProfileModal">
+  <div class="modal-content" style="max-width: 560px;">
+    <div class="flex justify-between items-start mb-6">
+      <div>
+        <h3 class="font-display text-2xl font-bold" id="profile-name">Aluno</h3>
+        <p class="text-sm text-[var(--fg-muted)] mt-1" id="profile-matricula">Matrícula</p>
+      </div>
+      <button onclick="closeStudentProfile()" class="text-[var(--fg-muted)] hover:text-[var(--fg)] text-xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-[var(--bg)]" aria-label="Fechar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="course-tabs mb-5">
+      <button type="button" id="profile-tab-perfil-btn" onclick="switchProfileTab('perfil')" class="course-tab active">Perfil</button>
+      <button type="button" id="profile-tab-diario-btn" onclick="switchProfileTab('diario')" class="course-tab"><i class="fas fa-book-open"></i> Diário</button>
+    </div>
+    <div id="profile-tab-perfil">
+      <div id="profile-body" class="space-y-3 text-sm mb-6"></div>
+      <button class="btn-primary w-full text-center" id="profile-chat-btn"><i class="fas fa-comment mr-2"></i>Enviar Mensagem</button>
+    </div>
+    <div id="profile-tab-diario" class="hidden">
+      <div id="diary-list-view">
+        <button class="btn-primary w-full text-sm py-2 mb-4" onclick="showDiaryForm()"><i class="fas fa-plus mr-2"></i>Nova Anotação</button>
+        <p class="text-xs text-[var(--fg-muted)] mb-4"><i class="fas fa-eye mr-1"></i>Você escolhe, em cada anotação, se o aluno poderá vê-la ou não.</p>
+        <div id="diary-entries-container" class="space-y-3 max-h-[50vh] overflow-y-auto"></div>
+      </div>
+      <div id="diary-form-view" class="hidden space-y-4">
+        <input type="hidden" id="diary-edit-id" value="">
+        <div>
+          <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Data</label>
+          <input type="date" class="input-field" id="diary-date"/>
+        </div>
+        <div>
+          <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Aula / Tópico</label>
+          <input type="text" class="input-field" id="diary-lesson" placeholder="Ex: Aula de Canto — Respiração e Apoio"/>
+        </div>
+        <div>
+          <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Conteúdos Trabalhados</label>
+          <textarea class="input-field" id="diary-content" rows="3" placeholder="O que foi trabalhado nesta aula"></textarea>
+        </div>
+        <div>
+          <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Aspectos Notados</label>
+          <textarea class="input-field" id="diary-aspects" rows="3" placeholder="Evolução, dificuldades, pontos de atenção..."></textarea>
+        </div>
+        <div>
+          <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Observações Gerais</label>
+          <textarea class="input-field" id="diary-notes" rows="3" placeholder="Observações livres do professor"></textarea>
+        </div>
+        <label class="flex items-center gap-3 bg-[var(--bg)] border border-[var(--border)] rounded-2xl p-4 cursor-pointer">
+          <input type="checkbox" id="diary-visible" class="w-5 h-5 accent-[var(--accent)]"/>
+          <span class="text-sm">O aluno pode ver esta anotação</span>
+        </label>
+        <p id="diaryFormError" class="text-sm text-[var(--danger)] hidden"></p>
+        <div class="flex gap-2">
+          <button onclick="saveDiaryEntry()" class="btn-primary flex-1 text-sm py-2">Salvar</button>
+          <button onclick="hideDiaryForm()" class="btn-secondary flex-1 text-sm py-2">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de Perfil do Professor -->
+<div class="modal-overlay" id="professorProfileModal">
+  <div class="modal-content" style="max-width: 480px;">
+    <div class="flex justify-between items-start mb-6">
+      <div>
+        <h3 class="font-display text-2xl font-bold">Meu Perfil</h3>
+        <p class="text-sm text-[var(--fg-muted)] mt-1" id="prof-profile-matricula">Matrícula —</p>
+      </div>
+      <button onclick="closeProfessorProfile()" class="text-[var(--fg-muted)] hover:text-[var(--fg)] text-xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-[var(--bg)]" aria-label="Fechar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div id="professor-profile-body" class="space-y-3 text-sm"></div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header class="fixed top-0 left-0 right-0 z-50 nav-blur bg-[var(--bg)]/70 border-b border-[var(--border)]/50">
+  <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+    <a href="index.html" class="flex items-center gap-3 group">
+      <div class="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center">
+        <img src="../img/logo-musical.png" alt="Escola SanCarlo" class="w-full h-full object-cover"/>
+      </div>
+      <span class="font-display text-xl font-bold tracking-tight">Escola SanCarlo - ESCOLA DE CANTO, CORPO E CONSCIÊNCIA</span>
+    </a>
+    <div class="flex items-center gap-6">
+      <button class="theme-toggle-btn flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border)] text-[var(--fg-muted)] hover:text-[var(--accent-light)] transition-colors" onclick="toggleTheme()" aria-label="Ativar modo escuro" title="Ativar modo escuro">
+        <i class="fas fa-moon"></i>
+      </button>
+      <a href="index.html" class="text-sm text-[var(--fg-muted)] hover:text-[var(--accent-light)] transition-colors">
+        <i class="fas fa-arrow-left mr-1"></i> Voltar ao site
+      </a>
+    </div>
+  </div>
+</header>
+
+<main class="pt-24 pb-24 px-6 min-h-screen">
+  
+  <!-- TELA DE LOGIN -->
+  <div id="loginView" class="flex items-center justify-center min-h-[70vh]">
+    <div class="auth-container reveal visible">
+      <div class="text-center mb-8">
+        <div class="w-14 h-14 rounded-2xl bg-[var(--accent-glow)] flex items-center justify-center mx-auto mb-4">
+          <i class="fas fa-lock text-xl text-[var(--accent)]"></i>
+        </div>
+        <h2 class="font-display text-3xl font-bold mb-2">Área do Professor</h2>
+        <p class="text-sm text-[var(--fg-muted)]">Acesso restrito. Faça login para gerenciar seus materiais.</p>
+      </div>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">E-mail</label>
+          <input type="email" id="login-email" class="input-field" required placeholder="seuemail@exemplo.com"/>
+        </div>
+        <div>
+          <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Senha</label>
+          <input type="password" id="login-password" class="input-field" required placeholder="******"/>
+        </div>
+        <p id="loginError" class="text-sm text-[var(--danger)] hidden"></p>
+        <button type="submit" class="btn-primary w-full"><i class="fas fa-sign-in-alt mr-2"></i>Entrar</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- PAINEL DO PROFESSOR -->
+  <div id="dashboardView" class="hidden max-w-7xl mx-auto grid lg:grid-cols-4 gap-8">
+    
+    <!-- Sidebar -->
+    <aside class="lg:col-span-1">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 sticky top-24">
+        <h3 class="font-display text-xl font-bold px-4 mb-4">Menu</h3>
+        <nav class="space-y-1">
+          <button class="sidebar-btn active" onclick="showSection('overview', this)"><i class="fas fa-th-large w-5"></i> Visão Geral</button>
+          <button class="sidebar-btn" onclick="showSection('cursos', this)"><i class="fas fa-book-open w-5"></i> Meus Cursos</button>
+          <button class="sidebar-btn" onclick="showSection('produtos', this)"><i class="fas fa-tags w-5"></i> Aulas e Preços</button>
+          <button class="sidebar-btn" onclick="showSection('alunos', this)"><i class="fas fa-users w-5"></i> Alunos Inscritos</button>
+          <button class="sidebar-btn" onclick="showSection('solicitacoes', this)"><i class="fas fa-inbox w-5"></i> Aulas Experimentais</button>
+          <button class="sidebar-btn" onclick="openProfessorProfile()"><i class="fas fa-id-badge w-5"></i> Meu Perfil</button>
+          <button class="sidebar-btn text-[var(--danger)]" onclick="logout()"><i class="fas fa-sign-out-alt w-5"></i> Sair</button>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- Conteúdo Dinâmico -->
+    <div class="lg:col-span-3">
+      
+      <!-- 1. OVERVIEW -->
+      <div id="section-overview">
+        <h1 class="font-display text-4xl font-bold mb-8" id="overview-welcome">Bem-vindo(a), Professor(a)</h1>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 text-center">
+            <i class="fas fa-book text-[var(--accent)] text-xl mb-2"></i>
+            <p class="font-display text-3xl font-bold" id="stat-cursos">0</p>
+            <p class="text-xs text-[var(--fg-muted)] mt-1">Cursos Ativos</p>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 text-center">
+            <i class="fas fa-tags text-[var(--purple)] text-xl mb-2"></i>
+            <p class="font-display text-3xl font-bold" id="stat-produtos">0</p>
+            <p class="text-xs text-[var(--fg-muted)] mt-1">Anúncios Ativos</p>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 text-center">
+            <i class="fas fa-users text-[var(--sage)] text-xl mb-2"></i>
+            <p class="font-display text-3xl font-bold" id="stat-alunos">0</p>
+            <p class="text-xs text-[var(--fg-muted)] mt-1">Alunos Inscritos</p>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 text-center">
+            <i class="fas fa-bell text-[var(--gold)] text-xl mb-2"></i>
+            <p class="font-display text-3xl font-bold" id="stat-solicitacoes">0</p>
+            <p class="text-xs text-[var(--fg-muted)] mt-1">Novas Solicitações</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. CURSOS -->
+      <div id="section-cursos" class="hidden">
+        <!-- Lista de Cursos -->
+        <div id="course-list-view">
+          <div class="flex justify-between items-center mb-8">
+            <h1 class="font-display text-4xl font-bold">Meus Cursos</h1>
+            <button class="btn-primary py-2 px-4 text-sm" onclick="showCreateCourse()"><i class="fas fa-plus mr-2"></i>Novo Curso</button>
+          </div>
+          <div id="courses-container" class="space-y-4"></div>
+        </div>
+
+        <!-- Detalhe do Curso -->
+        <div id="course-detail-view" class="hidden">
+          <button onclick="backToCourses()" class="text-sm text-[var(--fg-muted)] hover:text-[var(--accent-light)] mb-6"><i class="fas fa-arrow-left mr-2"></i>Voltar para Cursos</button>
+          <div id="course-detail-content"></div>
+        </div>
+
+        <!-- Formulário Criar Curso -->
+        <div id="course-create-view" class="hidden">
+          <button onclick="backToCourses()" class="text-sm text-[var(--fg-muted)] hover:text-[var(--accent-light)] mb-6"><i class="fas fa-arrow-left mr-2"></i>Voltar</button>
+          <h2 class="font-display text-3xl font-bold mb-6">Criar Novo Curso</h2>
+          <form id="createCourseForm" class="bg-[var(--card)] p-8 rounded-3xl border border-[var(--border)] space-y-4" onsubmit="createCourse(event)">
+            <div>
+              <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Título do Curso</label>
+              <input type="text" class="input-field" id="course-title" placeholder="Ex: Voz e Consciência Corporal" required/>
+            </div>
+            <div>
+              <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Descrição</label>
+              <textarea class="input-field" id="course-desc" rows="3" placeholder="Breve descrição do que o aluno vai aprender"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Modalidade</label>
+                <select class="input-field" id="course-modality">
+                  <option value="Online">Online</option>
+                  <option value="Semipresencial">Semipresencial</option>
+                  <option value="Presencial">Presencial</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Categoria</label>
+                <select class="input-field" id="course-category">
+                  <option value="Canto">Canto</option>
+                  <option value="Teatro">Teatro</option>
+                  <option value="Docência">Docência</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Foto de Capa <span class="normal-case">(opcional — cole o link de uma imagem)</span></label>
+              <input type="url" class="input-field" id="course-cover" placeholder="https://exemplo.com/foto.jpg" oninput="previewCourseCover()"/>
+              <img id="course-cover-preview" class="cover-preview hidden" src="" alt="Pré-visualização"/>
+            </div>
+            <button type="submit" class="btn-primary w-full">Criar Curso</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- 3. AULAS E PREÇOS (ANÚNCIOS / PRODUTOS) -->
+      <div id="section-produtos" class="hidden">
+        <!-- Lista de Anúncios -->
+        <div id="product-list-view">
+          <div class="flex justify-between items-center mb-2">
+            <h1 class="font-display text-4xl font-bold">Aulas e Preços</h1>
+            <button class="btn-primary py-2 px-4 text-sm" onclick="showCreateProduct()"><i class="fas fa-plus mr-2"></i>Novo Anúncio</button>
+          </div>
+          <p class="text-sm text-[var(--fg-muted)] mb-8">Anuncie aulas avulsas, pacotes ou promoções com preço e informações. Eles aparecem na página inicial do site, na seção "Cursos".</p>
+          <div id="products-container" class="space-y-4"></div>
+        </div>
+
+        <!-- Formulário Criar/Editar Anúncio -->
+        <div id="product-create-view" class="hidden">
+          <button onclick="backToProducts()" class="text-sm text-[var(--fg-muted)] hover:text-[var(--accent-light)] mb-6"><i class="fas fa-arrow-left mr-2"></i>Voltar</button>
+          <h2 class="font-display text-3xl font-bold mb-6" id="product-form-title">Novo Anúncio</h2>
+          <form id="productForm" class="bg-[var(--card)] p-8 rounded-3xl border border-[var(--border)] space-y-4" onsubmit="saveProduct(event)">
+            <input type="hidden" id="product-edit-id" value="">
+            <div>
+              <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Título</label>
+              <input type="text" class="input-field" id="product-title" placeholder="Ex: Aula Individual de Canto" required/>
+            </div>
+            <div>
+              <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Descrição</label>
+              <textarea class="input-field" id="product-desc" rows="3" placeholder="Fale sobre esta aula, pacote ou promoção"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Categoria</label>
+                <select class="input-field" id="product-category">
+                  <option value="Canto">Canto</option>
+                  <option value="Teatro">Teatro</option>
+                  <option value="Docência">Docência</option>
+                  <option value="Promoção">Promoção</option>
+                  <option value="Outro">Outro</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Duração</label>
+                <input type="text" class="input-field" id="product-duration" placeholder="Ex: 1 hora"/>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Preço</label>
+                <input type="text" class="input-field" id="product-price" placeholder="Ex: R$ 90,00" required/>
+              </div>
+              <div>
+                <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Info de preço / Promoção</label>
+                <input type="text" class="input-field" id="product-priceinfo" placeholder="Ex: por aula · 1ª aula grátis"/>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs text-[var(--fg-muted)] uppercase tracking-wider block mb-2">Foto de Capa <span class="normal-case">(opcional — cole o link de uma imagem)</span></label>
+              <input type="url" class="input-field" id="product-cover" placeholder="https://exemplo.com/foto.jpg" oninput="previewProductCover()"/>
+              <img id="product-cover-preview" class="cover-preview hidden" src="" alt="Pré-visualização"/>
+            </div>
+            <button type="submit" class="btn-primary w-full" id="product-submit-btn">Criar Anúncio</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- 4. ALUNOS INSCRITOS (GLOBAL) -->
+      <div id="section-alunos" class="hidden">
+        <h1 class="font-display text-4xl font-bold mb-2">Alunos Inscritos</h1>
+        <p class="text-sm text-[var(--fg-muted)] mb-6">Todos os alunos cadastrados nos seus cursos. Busque por nome ou número de matrícula.</p>
+        <div class="relative mb-6">
+          <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-[var(--fg-muted)]"></i>
+          <input type="text" id="student-search" class="input-field" style="padding-left: 44px;" placeholder="Buscar por nome ou matrícula..." oninput="filterAllStudents()"/>
+        </div>
+        <div id="all-students-container"></div>
+      </div>
+
+      <!-- 5. SOLICITAÇÕES -->
+      <div id="section-solicitacoes" class="hidden">
+        <h1 class="font-display text-4xl font-bold mb-8">Aulas Experimentais</h1>
+        <div id="requests-container" class="space-y-4"></div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<script type="module" src="../js/professor.js"></script>
+<script src="../js/theme.js"></script>
+<script src="../js/accessibility.js"></script>
+</body>
+</html>
